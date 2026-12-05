@@ -505,7 +505,7 @@ function rtr(){var o=document.getElementById('tr');if(!o)return;var le=document.
  h+=L.length?'<div class="card" style="padding:2px 12px">'+L.slice(0,trL).map(function(x){return lrow(nolab(x),dshort(x.d)+' · '+(x.tm||'')+' · '+x.s+(x.pem?' · '+x.pem:'')+' · '+x.items.length+' menu',x.T,'data-a="trd" data-i="'+x.id+'"','tx')}).join('')+'</div>'+(L.length>trL?'<button class="mbtn" data-a="trm">Tampilkan lebih banyak ('+(L.length-trL)+' lagi)</button>':''):'<div class="card">'+emp('chart','Belum ada transaksi','Periode ini belum ada penjualan.')+'</div>';
  o.innerHTML=h}
 var TE=null;
-function linkE(id){var r=null;st.units.forEach(function(u){(st.data[u.id]||[]).forEach(function(e){if(String(e.tx)==String(id))r=e})});st.hist.forEach(function(h){h.e.forEach(function(e){if(String(e.tx)==String(id))r=e})});return r}
+function linkE(id){var r=null;st.units.forEach(function(u){(st.data[u.id]||[]).forEach(function(e){if(String(e.tx)==String(id))r=e})});st.hist.concat(st.lun||[]).forEach(function(h){h.e.forEach(function(e){if(String(e.tx)==String(id))r=e})});return r}
 function teCap(){var g=function(i){return document.getElementById(i)};if(!TE||!g('ted'))return;TE.d=g('ted').value||TE.d;TE.s=g('tesh').value;TE.bay=g('tebay').value;if(g('ten'))TE.name=g('ten').value;if(g('tek'))TE.ket=g('tek').value;if(g('tepm'))TE.pm=g('tepm').value;if(g('teun'))TE.un=g('teun').value}
 function teData(){var x=fnd(st.trx,TE.id)||{},h='<div class="ct" style="margin-top:16px">Data nota</div><div class="row"><input type="date" id="ted" value="'+TE.d+'"><select id="tesh">'+SH.map(function(s){return '<option'+(TE.s==s?' selected':'')+'>'+s+'</option>'}).join('')+'</select></div>';
  if(x.u=='other'||x.oth)h+='<div class="row"><input type="text" id="ten" placeholder="'+(x.u=='other'?'Nama pelanggan':'Nama pemesan')+'" value="'+esc(TE.name||'')+'"></div><div class="row"><input type="text" id="tek" placeholder="Keterangan di nota (opsional)" value="'+esc(TE.ket||'')+'"></div>';
@@ -1130,7 +1130,14 @@ render();
   };
  });
  var _nav=window.nav;
- window.nav=function(){var r=_nav.apply(this,arguments);sync();return r};
+ var tstk=[],tback=false;
+ window.nav=function(n){
+  var prev=tabN;n=+n;
+  if(!tback&&n!==prev){
+   if(tstk.length&&tstk[tstk.length-1]===n)tstk.pop();
+   else{tstk.push(prev);if(tstk.length>30)tstk.shift()}
+  }
+  var r=_nav.apply(this,arguments);sync();return r};
  window.addEventListener('popstate',function(){
   if(skip>0){skip--;sync();return}
   hs=false;
@@ -1138,7 +1145,7 @@ render();
    var p=mstk.pop();
    if(p&&orig[p.n]){if(mcur&&mcur.n=='tre')TE=null;mcur=p;orig[p.n].apply(window,p.a)}
    else{ov.style.display='none';hid=null;mstk=[];mcur=null;render()}
-  }else if(tabN!=1){nav(1)}
+  }else if(tabN!=1){var pt=tstk.length?tstk.pop():1;tback=true;try{nav(pt)}finally{tback=false}}
   sync();
  });
  try{new MutationObserver(function(){sync()}).observe(ov,{attributes:true,attributeFilter:['style']});new MutationObserver(function(){sync()}).observe(gt,{attributes:true,attributeFilter:['style']})}catch(e){}
