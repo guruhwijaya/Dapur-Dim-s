@@ -1109,16 +1109,19 @@ document.getElementById('rk').innerHTML=emp('box','Belum ada riwayat','Rekapan y
 render();
 /* ===== Tombol back: kembali selangkah demi selangkah, keluar hanya dari menu utama ===== */
 (function(){
- var hs=false,skip=0,orig={},mstk=[],mcur=null,ov=document.getElementById('ov'),gt=document.getElementById('gate');
+ var skip=0,orig={},mstk=[],mcur=null,ov=document.getElementById('ov'),gt=document.getElementById('gate');
  function ovOn(){return ov.style.display=='block'}
  function gtOn(){return gt.style.display=='flex'}
  function home(){return (tabN==1&&!ovOn())||gtOn()}
+ var depth=0,DMAX=15;
  function sync(){
   if(skip>0)return;
-  if(!home()&&!hs){try{history.pushState({rk:1},'');hs=true}catch(e){}}
-  else if(home()&&hs){hs=false;skip++;try{history.back()}catch(e){skip--}}
+  if(!home()){if(depth<1){try{history.pushState({rk:1},'');depth++}catch(e){}}}
+  else if(depth>0){var d=depth;depth=0;skip++;try{history.go(-d)}catch(e){skip--}}
  }
- try{if(history.state&&history.state.rk===1)hs=true}catch(e){}
+ /* siapkan beberapa entri riwayat saat layar disentuh (Chrome mengabaikan entri tanpa sentuhan) */
+ document.addEventListener('click',function(){if(skip>0||home())return;while(depth<DMAX){try{history.pushState({rk:1},'');depth++}catch(e){break}}},true);
+ try{if(history.state&&history.state.rk===1)depth=1}catch(e){}
  ['hed','trdet','tre','mmod','mgr','bk','mo','sheetSetup','qModal','fbSetup','pvm'].forEach(function(nm){
   var f=window[nm];if(typeof f!='function')return;orig[nm]=f;
   window[nm]=function(){
@@ -1135,12 +1138,12 @@ render();
   var prev=tabN;n=+n;
   if(!tback&&n!==prev){
    if(tstk.length&&tstk[tstk.length-1]===n)tstk.pop();
-   else{tstk.push(prev);if(tstk.length>30)tstk.shift()}
+   else{tstk.push(prev);if(tstk.length>12)tstk.shift()}
   }
   var r=_nav.apply(this,arguments);sync();return r};
  window.addEventListener('popstate',function(){
   if(skip>0){skip--;sync();return}
-  hs=false;
+  if(depth>0)depth--;
   if(ovOn()){
    var p=mstk.pop();
    if(p&&orig[p.n]){if(mcur&&mcur.n=='tre')TE=null;mcur=p;orig[p.n].apply(window,p.a)}
