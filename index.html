@@ -1145,7 +1145,7 @@ render();
    var p=mstk.pop();
    if(p&&orig[p.n]){if(mcur&&mcur.n=='tre')TE=null;mcur=p;orig[p.n].apply(window,p.a)}
    else{ov.style.display='none';hid=null;mstk=[];mcur=null;render()}
-  }else if(tabN!=1){var pt=tstk.length?tstk.pop():1;tback=true;try{nav(pt)}finally{tback=false}}
+  }else if(tabN==5&&trP){if(trK.length){trK.pop();trL=30}else trP=null;rtr();window.scrollTo(0,0)}else if(tabN!=1){var pt=tstk.length?tstk.pop():1;tback=true;try{nav(pt)}finally{tback=false}}
   sync();
  });
  try{new MutationObserver(function(){sync()}).observe(ov,{attributes:true,attributeFilter:['style']});new MutationObserver(function(){sync()}).observe(gt,{attributes:true,attributeFilter:['style']})}catch(e){}
