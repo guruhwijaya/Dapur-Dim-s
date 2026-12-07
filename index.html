@@ -337,7 +337,7 @@ function mig(){
  if(!st.menu.add){st.menu.add=[];var ai={};DEFMENU.add.forEach(function(z){ai[z.id]=1});st.menu.makan=st.menu.makan.filter(function(z){if(ai[z.id]){st.menu.add.push(z);return false}return true});try{localStorage.setItem('rekapan',JSON.stringify(st))}catch(e){}}
  if(!st.carry)st.carry={};
  if(!st.carryP)st.carryP={};
- if(!st.trx)st.trx=[];if(!st._tt)st._tt={};
+ if(!st.trx)st.trx=[];if(!st._tt)st._tt={};if(!st._del)st._del={};
  if(!st.seq){var n0=0;try{n0=+localStorage.getItem('rekapan_no')||0}catch(e){}st.trx.forEach(function(x){if(x.no>n0)n0=x.no});st.seq=n0}
  if(!st.pays){st.pays={};if(st.bayar)Object.keys(st.bayar).forEach(function(k){st.pays[k]=st.bayar[k]>0?[{id:Date.now()+Math.random(),d:td(),v:st.bayar[k]}]:[]});delete st.bayar}
  st.units.forEach(function(u){if(!st.data[u.id])st.data[u.id]=[];if(!st.pays[u.id])st.pays[u.id]=[];if(!st.carry[u.id])st.carry[u.id]=0});
@@ -346,9 +346,9 @@ function mig(){
  st.hist.concat(st.lun).forEach(function(h){if(!h.pays)h.pays=h.by>0?[{id:Math.random(),d:h.at,v:h.by}]:[];var u=uo(h.u)||{};h.n=h.n||u.n||'UNIT';h.c=h.c||u.c||'#ddd'});
  if(!uo(st.u))st.u=st.units[0].id}
 mig();
-function save(){st._t=Date.now();saveLocal();pushRemote()}
+function save(){st._t=Date.now();trk();saveLocal();pushRemote()}
 function snap(){undo.push(JSON.stringify(st));if(undo.length>60)undo.shift();redo=[]}
-function rest(s){var sq=st.seq||0;st=JSON.parse(s);st.seq=Math.max(sq,st.seq||0);mig();ed=null;save();render()}
+function rest(s){var sq=st.seq||0,dl0=st._del;st=JSON.parse(s);st._del=dl0||{};st.seq=Math.max(sq,st.seq||0);mig();ed=null;save();render()}
 function rp(n){return 'Rp'+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
 function fs(d){var p=d.split('-');return (+p[2])+' '+MO[+p[1]-1].slice(0,3)}
 function fl(d){var p=d.split('-'),H=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],m=MO[+p[1]-1];return H[new Date(+p[0],+p[1]-1,+p[2]).getDay()]+', '+(+p[2])+' '+m.charAt(0)+m.slice(1).toLowerCase()+' '+p[0]}
@@ -918,25 +918,53 @@ function sy(t){var e=document.getElementById('sy');if(!e)return;var k=/Tersinkro
 function saveLocal(){try{localStorage.setItem('rekapan',JSON.stringify(st))}catch(e){}}
 var lastM={trx:{},hist:{},lun:{}},KD=[['trx','d'],['hist','at'],['lun','at']];
 function mkey(x,f){return String(x[f]).slice(0,7).replace('-','')}
+var prevK=curKeys(),lastDel='',DAY=86400000;
+function cnz(v){if(Array.isArray(v))return '['+v.map(cnz).join(',')+']';if(v&&typeof v=='object')return '{'+Object.keys(v).filter(function(k){return v[k]!==undefined}).sort().map(function(k){return JSON.stringify(k)+':'+cnz(v[k])}).join(',')+'}';var j=JSON.stringify(v);return j===undefined?'null':j}
+function cln(o){return JSON.parse(JSON.stringify(o))}
+function idc(a,b){var x=+a.id||0,y=+b.id||0;if(x<y)return -1;if(x>y)return 1;var p=cnz(a),q=cnz(b);return p<q?-1:p>q?1:0}
+function srtK(k){return k=='trx'?idc:function(a,b){return idc(b,a)}}
+/* ===== Sinkron antar HP: gabung per nota (bukan timpa per bulan) ===== */
+function curKeys(){var o={};if(typeof st=='undefined'||!st)return o;['trx','hist','lun'].forEach(function(k){(st[k]||[]).forEach(function(x){o[k+':'+x.id]=1})});Object.keys(st.data||{}).forEach(function(u){(st.data[u]||[]).forEach(function(e){o['e:'+e.id]=1})});Object.keys(st.pays||{}).forEach(function(u){(st.pays[u]||[]).forEach(function(e){o['p:'+e.id]=1})});return o}
+function trk(){var c=curKeys(),t=Date.now(),D=st._del||(st._del={});if(prevK)Object.keys(prevK).forEach(function(k){if(!c[k])D[k]=t});Object.keys(c).forEach(function(k){if(D[k]>0)D[k]=-t});prevK=c}
+function mDel(rd){var D=st._del||(st._del={}),ch=false;Object.keys(rd||{}).forEach(function(k){var a=D[k],b=rd[k];if(a===undefined||Math.abs(b)>Math.abs(a)){if(a!==b)ch=true;D[k]=b}});return ch}
+function pruneDel(){var D=st._del||{},lim=Date.now()-120*DAY;Object.keys(D).forEach(function(k){if(Math.abs(D[k])<lim)delete D[k]})}
+function dead(k){return !!(st._del&&st._del[k]>0)}
+function purge(){var n=0;['trx','hist','lun'].forEach(function(k){var a=st[k].length;st[k]=st[k].filter(function(x){return !dead(k+':'+x.id)});n+=a-st[k].length});['data','pays'].forEach(function(f){var pr=f=='data'?'e:':'p:';Object.keys(st[f]||{}).forEach(function(u){var a=st[f][u].length;st[f][u]=st[f][u].filter(function(x){return !dead(pr+x.id)});n+=a-st[f][u].length})});return n}
+function mObj(L,R,pre,remWins){var out={},seen={},keys={};Object.keys(L||{}).concat(Object.keys(R||{})).forEach(function(u){keys[u]=1;out[u]=[]});var A=remWins?R:L,B=remWins?L:R;[A,B].forEach(function(O){Object.keys(O||{}).forEach(function(u){(O[u]||[]).forEach(function(x){if(seen[x.id]||dead(pre+x.id))return;seen[x.id]=1;out[u].push(x)})})});Object.keys(out).forEach(function(u){out[u].sort(idc)});return out}
+function canonCore(o){var dd={},pp={};Object.keys(o.data||{}).forEach(function(u){dd[u]=o.data[u].slice().sort(idc)});Object.keys(o.pays||{}).forEach(function(u){pp[u]=o.pays[u].slice().sort(idc)});return {units:o.units,data:dd,pays:pp,menu:o.menu,carry:o.carry,carryP:o.carryP,seq:o.seq}}
 function pushRemote(force){if(!DB){if(sheetUrl())sy('📴 Offline · tersimpan');return}if(qBlk()&&!fbOn()){saveLocal();clearTimeout(qbt);qbt=setTimeout(qBak,700);sy('⚠️ jeda');return}clearTimeout(pt);sy('☁️ Menyimpan…');pt=setTimeout(function(){
- var c={units:st.units,data:st.data,pays:st.pays,menu:st.menu,carry:st.carry,carryP:st.carryP,seq:st.seq},s=JSON.stringify(c),t=st._t||Date.now(),tw=[];
+ pruneDel();
+ var c=canonCore(st),s=cnz(c),t=Date.now(),e=st._t||t,tw=[],dj=cnz(st._del||{}),oS=lastS,oD=lastDel;
  KD.forEach(function(k){var G={};st[k[0]].forEach(function(x){var m=mkey(x,k[1]);(G[m]=G[m]||[]).push(x)});Object.keys(lastM[k[0]]).forEach(function(m){if(!G[m])G[m]=[]});
-  Object.keys(G).forEach(function(m){var js=JSON.stringify(G[m]);if(js!=lastM[k[0]][m])tw.push([k[0],m,js])})});
- if(s==lastS&&!force&&!tw.length){sy('☁️ Tersinkron');return}
- var ps=[];
- if(s!=lastS||force){c._t=t;st._tc=t;lastS=s;ps.push(DB.doc('app/core').set(c))}
- tw.forEach(function(z){lastM[z[0]][z[1]]=z[2];st._tt[z[0]+z[1]]=t;ps.push(DB.doc(z[0]+'/'+z[1]).set({items:JSON.parse(z[2]),_t:t}))});
+  Object.keys(G).forEach(function(m){var arr=G[m].slice().sort(srtK(k[0])),js=cnz(arr);if(js!=lastM[k[0]][m])tw.push([k[0],m,js,arr])})});
+ if(s==lastS&&!force&&!tw.length&&dj==lastDel){sy('☁️ Tersinkron');return}
+ var jobs=[],und=[],dj0=null;
+ if(dj!=lastDel){lastDel=dj;var dv=cln(st._del||{});dj0=function(){return DB.doc('app/del').set({d:dv,_t:t})}}
+ if(s!=lastS||force){c._t=t;c._e=e;st._tc=t;lastS=s;jobs.push(function(){return DB.doc('app/core').set(c)})}
+ tw.forEach(function(z){und.push([z[0],z[1],lastM[z[0]][z[1]]]);lastM[z[0]][z[1]]=z[2];st._tt[z[0]+z[1]]=t;jobs.push(function(){return DB.doc(z[0]+'/'+z[1]).set({items:z[3],_t:t,_e:e})})});
  saveLocal();
- Promise.all(ps).then(function(){sy('☁️ Tersinkron')}).catch(function(){lastS='';lastM={trx:{},hist:{},lun:{}};sy(navigator.onLine===false?'📴 Offline · tersimpan di HP':'⚠️ Gagal sinkron');setTimeout(function(){if(DB)pushRemote(true)},20000)})},700)}
-function applyDoc(k,d){var k2=k.charAt(0),t=st['_t'+k2]||0;if(!d||!(d._t>t))return;
- if(k=='core'&&(st._t||0)>(st._tc||0)&&(st._t||0)>d._t)return;
- if((k=='hist'||k=='lun')&&st[k].length)return;
- if(k=='core'){st.units=d.units;st.data=d.data;st.pays=d.pays;if(d.menu)st.menu=d.menu;if(d.carry)st.carry=d.carry;if(d.carryP)st.carryP=d.carryP;if(d.seq>(st.seq||0))st.seq=d.seq}else st[k]=d.items||[];
- st['_t'+k2]=d._t;mig();saveLocal();ed=null;render();sy('☁️ Tersinkron')}
-function applyM(kd,m,d){if(!d)return;var key=kd+m,t0=(st._tt&&st._tt[key])||0;if(!(d._t>t0))return;var f=kd=='trx'?'d':'at',its=(d.items||[]).map(function(x){return JSON.parse(JSON.stringify(x))});
- st[kd]=st[kd].filter(function(x){return mkey(x,f)!=m}).concat(its);if(kd!='trx')st[kd].sort(function(a,b){return b.id-a.id});
- st._tt[key]=d._t;lastM[kd][m]=JSON.stringify(its);saveLocal();render();sy('☁️ Tersinkron')}
-function subs(){['core','hist','lun'].forEach(function(k){DB.doc('app/'+k).onSnapshot(function(s){if(s.exists)applyDoc(k,s.data())},function(){sy('⚠️ Gagal sinkron')})});
+ var run=function(){return Promise.all(jobs.map(function(f){return f()}))};
+ (dj0?dj0().then(run):run()).then(function(){sy('☁️ Tersinkron')}).catch(function(){lastS=oS;lastDel=oD;und.forEach(function(u){if(u[2]===undefined)delete lastM[u[0]][u[1]];else lastM[u[0]][u[1]]=u[2]});sy(navigator.onLine===false?'📴 Offline · tersimpan di HP':'⚠️ Gagal sinkron');setTimeout(function(){if(DB)pushRemote(true)},20000)})},700)}
+function applyDoc(k,d){if(!d)return;
+ if(k!='core'){var k2=k.charAt(0),t=st['_t'+k2]||0;if(!(d._t>t))return;if(st[k].length)return;st[k]=d.items||[];st['_t'+k2]=d._t;mig();saveLocal();ed=null;render();sy('☁️ Tersinkron');return}
+ d=cln(d);var rj=cnz(canonCore(d));if(rj===lastS)return;
+ var rw=(d._e||d._t||0)>=(st._t||0);
+ if(rw){if(d.units)st.units=d.units;if(d.menu)st.menu=d.menu;if(d.carry)st.carry=d.carry;if(d.carryP)st.carryP=d.carryP}
+ st.data=mObj(st.data,d.data,'e:',rw);st.pays=mObj(st.pays,d.pays,'p:',rw);
+ if(d.seq>(st.seq||0))st.seq=d.seq;
+ st._tc=d._t||st._tc;lastS=rj;mig();prevK=curKeys();saveLocal();ed=null;render();
+ if(cnz(canonCore(st))!=rj)pushRemote();else sy('☁️ Tersinkron')}
+function applyM(kd,m,d){if(!d)return;var f=kd=='trx'?'d':'at',rem=cln(d.items||[]).sort(srtK(kd)),rj=cnz(rem);if(lastM[kd][m]===rj)return;
+ var key=kd+m,rw=(d._e||d._t||0)>=(st._t||0),mine={},rid={};
+ st[kd].forEach(function(x){mine[x.id]=mkey(x,f)});rem.forEach(function(x){rid[x.id]=1});
+ var loc=st[kd].filter(function(x){return mkey(x,f)==m}),rest0=st[kd].filter(function(x){return mkey(x,f)!=m&&!(rw&&rid[x.id])});
+ var rem2=rem.filter(function(x){var lk=mine[x.id];return lk===undefined||lk==m||rw});
+ var seen={},mg=[];(rw?rem2:loc).concat(rw?loc:rem2).forEach(function(x){if(seen[x.id]||dead(kd+':'+x.id))return;seen[x.id]=1;mg.push(x)});
+ mg.sort(srtK(kd));st[kd]=rest0.concat(mg);if(kd!='trx')st[kd].sort(function(a,b){return b.id-a.id});
+ st._tt[key]=Math.max((st._tt&&st._tt[key])||0,d._t||0);lastM[kd][m]=rj;prevK=curKeys();saveLocal();render();
+ if(cnz(mg)!=rj)pushRemote();else sy('☁️ Tersinkron')}
+function applyDel(s){var d=s&&s.exists?s.data():null;if(!d||!d.d)return;var rj=cnz(d.d);if(rj===lastDel)return;var ch=mDel(d.d),n=purge();lastDel=rj;if(n){prevK=curKeys();saveLocal();ed=null;render()}else if(ch)saveLocal();if(cnz(st._del||{})!=rj)pushRemote()}
+function subs(){DB.doc('app/del').onSnapshot(applyDel);['core','hist','lun'].forEach(function(k){DB.doc('app/'+k).onSnapshot(function(s){if(s.exists)applyDoc(k,s.data())},function(){sy('⚠️ Gagal sinkron')})});
  DB.doc('app/pin').onSnapshot(function(s){if(s.exists)remoteH=s.data().h},function(){});
  KD.forEach(function(k){DB.collection(k[0]).onSnapshot(function(s){s.docs.forEach(function(x){applyM(k[0],x.id,x.data())})},function(){})})}
 function sha(s){s='dimsrekap:'+s;if(window.crypto&&crypto.subtle&&window.TextEncoder)return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return ('0'+x.toString(16)).slice(-2)}).join('')});var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return Promise.resolve('d'+h)}
@@ -983,13 +1011,13 @@ function qg(){if(!Q){try{Q=JSON.parse(localStorage.getItem('rekapan_q')||'null')
 function qClr(man){var q=qg(),r=q.r;q.p=0;q.d=0;q.r='';if(r=='est'){if(man)q.ov=1;else{q.s=0;q.n=0;q.ms=0;q.ov=0}}qf=(r=='est')?0:4;qSv()}
 function qAfter(){if(DB){sy('☁️ Menghubungkan…');if(DB.poke)DB.poke();setTimeout(function(){if(DB&&!qBlk())pushRemote(true)},3000)}else boot()}
 function qResume(man){qClr(man);qAfter()}
-function qBlk(){var q=qg();if(!q.p)return false;if(q.r=='est'&&fbOn()){qClr(false);return false}if(Date.now()<q.p)return true;qClr(false);setTimeout(qAfter,200);return false}
-function qPct(){return Math.min(100,Math.round(qg().ms/QLIM*100))}
+function qBlk(){var q=qg();if(!q.p)return false;if(q.r=='est'){qClr(false);return false}if(q.r=='est'&&fbOn()){qClr(false);return false}if(Date.now()<q.p)return true;qClr(false);setTimeout(qAfter,200);return false}
+function qPct(){return 0}
 function qLeft(){var s=Math.max(0,Math.ceil((qg().p-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60,z=function(x){return('0'+x).slice(-2)};return(h?h+':':'')+z(m)+':'+z(c)}
 function qBak(){try{localStorage.setItem('rekapan_bak_q',JSON.stringify(st));localStorage.setItem('rekapan_bak_qt',String(Date.now()))}catch(e){}}
 function qDl(){var q=qg();if(q.d)return;q.d=1;qSv();try{var d=new Date(),n='cadangan-rekapan-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.json',u=URL.createObjectURL(new Blob([JSON.stringify(st)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=n;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},4000)}catch(e){}}
 function qHit(r){var q=qg(),n=Date.now();if(q.p&&n<q.p)return;q.r=r;q.p=r=='est'?Math.max((q.s||n)+QCYC,n+60000):n+(r=='srv'?QSRV:QNET);q.d=0;qSv();qBak();if(r!='net'&&!fbOn())qDl();if(DB&&DB.fbTake)DB.fbTake();qUI()}
-function qAdd(t0){var q=qg(),n=Date.now();if(!q.s)q.s=t0;q.n++;q.ms+=Math.max(0,n-t0);qSv();if(q.ms>=QLIM&&!q.ov&&!fbOn())qHit('est')}
+function qAdd(t0){var q=qg(),n=Date.now();if(!q.s)q.s=t0;q.n++;q.ms+=Math.max(0,n-t0);qSv();}
 var QRX=/too much computer time|too many times|service invoked|quota|kuota/i;
 function qFail(t0,e){if(e&&(e.srv||e.q===1)){qAdd(t0);qf=0;if(e.q===1||QRX.test(e.message||''))qHit('srv');return}
  if(navigator.onLine===false){qf=0;return}qf++;if(qf>=5)qHit('net')}
@@ -1019,7 +1047,7 @@ function buatSandi(){pwForm('🔐 Buat PIN','Isi 6 angka. Setelah dibuat, file i
  kunci(pw,salt).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,d)}).then(function(ct){var all=new Uint8Array(28+ct.byteLength);all.set(salt);all.set(iv,16);all.set(new Uint8Array(ct),28);var enc=b64u(all);return fetch(location.pathname,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){var re=/\/\*ENC\*\/"[^"]*"\/\*END\*\//;if(!re.test(h))throw 0;var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h.replace(re,'/*ENC*/"'+enc+'"/*END*/')],{type:'text/html'}));a.download='index.html';document.body.appendChild(a);a.click();a.remove();m.textContent='✓ Terunduh. Upload index.html ini menggantikan file lama.'})}).catch(function(){m.textContent='Gagal. Buka aplikasi dari alamat online-nya, lalu coba lagi.'})})}
 function sheetUrl(){try{return localStorage.getItem('rekapan_su')||''}catch(e){return ''}}
 function sheetKey(){try{return localStorage.getItem('rekapan_sk')||''}catch(e){return ''}}
-function sheetSetup(){modal('<h3>☁️ Google Sheet</h3>'+((DEFENC&&(!sheetUrl()||!fbOn()))?'<button class="mbtn go" data-a="shdef">⚡ Hubungkan otomatis (1 ketuk)'+(sheetUrl()?' · aktifkan Firebase':'')+'</button>':'')+(sheetUrl()&&sheetKey()?'<button class="mbtn" onclick="buatSandi()">🔐 Buat / ganti PIN otomatis</button>':'')+'<p style="font-size:13px;color:var(--mut);margin:0 0 10px">Tempel alamat Web App dan kode rahasia dari Apps Script.</p><input id="shu" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(sheetUrl())+'" style="width:100%;margin-bottom:8px"><input id="shk" type="password" placeholder="Kode rahasia'+(sheetKey()?' (kosongkan = tetap)':'')+'" style="width:100%"><div id="shm" style="display:none;color:#e5484d;font-size:13px;line-height:1.4;margin:8px 0 2px"></div><button class="mbtn go" data-a="shs">Simpan &amp; hubungkan</button>'+(sheetUrl()?'<button class="mbtn" data-a="qm">⏱ Pemakaian kuota</button>':'')+(sheetUrl()&&sheetKey()?'<button class="mbtn" data-a="fbset">🔥 Cadangan Firebase'+(fbOn()?' ✓':'')+'</button>':'')+(sheetUrl()&&sheetKey()?'<button class="mbtn" data-a="shl">🔗 Salin link setup</button>':'')+(sheetUrl()?'<button class="mbtn" data-a="shx">Putuskan dari Google Sheet</button>':''))}
+function sheetSetup(){modal('<h3>☁️ Google Sheet</h3>'+((DEFENC&&(!sheetUrl()||!fbOn()))?'<button class="mbtn go" data-a="shdef">⚡ Hubungkan otomatis (1 ketuk)'+(sheetUrl()?' · aktifkan Firebase':'')+'</button>':'')+(sheetUrl()&&sheetKey()?'<button class="mbtn" onclick="buatSandi()">🔐 Buat / ganti PIN otomatis</button>':'')+'<p style="font-size:13px;color:var(--mut);margin:0 0 10px">Tempel alamat Web App dan kode rahasia dari Apps Script.</p><input id="shu" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(sheetUrl())+'" style="width:100%;margin-bottom:8px"><input id="shk" type="password" placeholder="Kode rahasia'+(sheetKey()?' (kosongkan = tetap)':'')+'" style="width:100%"><div id="shm" style="display:none;color:#e5484d;font-size:13px;line-height:1.4;margin:8px 0 2px"></div><button class="mbtn go" data-a="shs">Simpan &amp; hubungkan</button>'+(sheetUrl()&&sheetKey()?'<button class="mbtn" data-a="fbset">🔥 Cadangan Firebase'+(fbOn()?' ✓':'')+'</button>':'')+(sheetUrl()&&sheetKey()?'<button class="mbtn" data-a="shl">🔗 Salin link setup</button>':'')+(sheetUrl()?'<button class="mbtn" data-a="shx">Putuskan dari Google Sheet</button>':''))}
 /* ===== Cadangan Firebase (Firestore REST): aktif otomatis saat Apps Script terjeda/gagal, kembali ke Sheet saat pulih ===== */
 function fbCfg(){try{var c=JSON.parse(localStorage.getItem('rekapan_fb')||'null');return c&&c.p&&c.a?c:null}catch(e){return null}}
 function fbOn(){return !!(fbCfg()&&sheetUrl()&&sheetKey())}
@@ -1101,7 +1129,7 @@ if(DBP){
 (function(){try{var m=/^#setup=([A-Za-z0-9_-]+)$/.exec(location.hash||'');if(!m)return;var j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(j&&/^https:\/\/script\.google(usercontent)?\.com\//.test(j.u)&&j.k){localStorage.setItem('rekapan_su',j.u);localStorage.setItem('rekapan_sk',j.k);if(j.f&&j.f.p&&j.f.a)localStorage.setItem('rekapan_fb',JSON.stringify({p:String(j.f.p),a:String(j.f.a)}))}history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
 boot();
 window.addEventListener('offline',function(){if(sheetUrl())sy('📴 Offline · tersimpan')});
-window.addEventListener('online',function(){if(DB)pushRemote(true);else boot()});
+window.addEventListener('online',function(){if(DB){if(DB.poke)DB.poke();setTimeout(function(){pushRemote(true)},2500)}else boot()});
 setInterval(function(){if(!DB&&sheetUrl()&&sheetKey()&&navigator.onLine!==false)boot()},30000);
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(function(){});
 /* HP baru: tombol sambung otomatis di layar awal */
